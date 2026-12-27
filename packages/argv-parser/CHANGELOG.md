@@ -1,5 +1,34 @@
 # @simple-git/argv-parser
 
+## 3.1.4
+
+### Patch Changes
+
+- 1408b09: `git.cmd` treats more templates as possibly ending with an option that takes the literal `--` as its value, and
+  rejects a value starting with `-` after that `--`:
+  
+  - an option written after another option, for example ``git.cmd`fetch --prune -o -- ${value}` ``
+  - an option followed by an empty array, which adds no argument, for example ``git.cmd`fetch -o ${[]} -- ${value}` ``
+  
+  `remote update`, `subtree add` and `subtree pull` are recognised with options before the sub-command word, for
+  example ``git.cmd`remote --verbose update -- ${value}` `` and ``git.cmd`subtree -P vendor add -- ${value} main` ``,
+  so a value after the `--` that `git fetch` would read as an option is rejected.
+  
+  `subtree push` passes the arguments after `--` to `git push`, so a value there that starts with `-` is rejected in the
+  same way, for example ``git.cmd`subtree push --prefix=vendor -- ${value} main` ``.
+  
+  `forwardsPathsTo` is exported from `@simple-git/argv-parser`, it returns the name of the `git` command that receives the
+  arguments after `--`.
+- 6050677: `pathspec()` values are analysed where `git` receives them, after the `--`, rather than where they were written:
+  
+  - `parseArgv` reads the options that follow a `pathspec()` as options, and an option written before a `pathspec()`
+    as taking the `--` that is placed in front of it. `paths` lists what `git` reads as paths.
+  - `git.cmd` treats an option written before a `pathspec()` value as possibly taking the `--` that follows, as
+    it already did when nothing came between them.
+  - The new `suffixPaths(tokens)` export returns the argument list as `git` receives it. simple-git uses it to move
+    `pathspec()` values.
+  - Arguments that aren't strings, such as numbers, are converted to strings.
+
 ## 3.1.3
 
 ### Patch Changes
