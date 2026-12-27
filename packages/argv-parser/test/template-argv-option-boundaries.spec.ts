@@ -245,3 +245,42 @@ describe('sub-command words written after an option', () => {
       expect(parseArgv(...args).vulnerabilities).toEqual(oneVulnerability('allowUnsafePack'));
    });
 });
+
+describe('file paths that start with "-"', () => {
+   const file = '-file.txt';
+
+   it.each([
+      [
+         'without "--"',
+         () => argv`add ${file}`,
+         'must follow "--" or be wrapped with pathspec(), or start a file path with "./"',
+      ],
+      [
+         'after "--" that may be the value of an option',
+         () => argv`diff --cached -- ${file}`,
+         'write "--" or use pathspec() after a non-option argument',
+      ],
+      [
+         'after "--" that may be the value of an option, with ./',
+         () => argv`diff --cached -- ${file}`,
+         'or start a file path with "./"',
+      ],
+      [
+         'pathspec() after "--" that may be the value of an option',
+         () => argv`diff --cached -- ${pathspec(file)}`,
+         'write "--" after a non-option argument, or start a file path with "./"',
+      ],
+   ])('suggests how to use the path: %s', (_name, fn, message) => {
+      rejects(fn, message);
+   });
+
+   it.each([
+      ['./ without "--"', () => argv`add ${`./${file}`}`],
+      ['pathspec() without "--"', () => argv`add ${pathspec(file)}`],
+      ['./ after an option and "--"', () => argv`diff --cached -- ${`./${file}`}`],
+      ['"--" after a non-option argument', () => argv`diff --cached HEAD -- ${file}`],
+      ['pathspec() after a non-option argument', () => argv`diff --cached HEAD ${pathspec(file)}`],
+   ])('permits the suggestion: %s', (_name, fn) => {
+      expect(fn).not.toThrow();
+   });
+});

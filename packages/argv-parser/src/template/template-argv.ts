@@ -339,7 +339,7 @@ export function templateArgv(strings: TemplateStringsArray, values: readonly unk
                fail(
                   forwardsTask
                      ? `pathspec value ${describe(value)} would be read as an option, "git ${task}" passes the arguments after "--" to "git ${forwardsTask}"`
-                     : `pathspec value ${describe(value)} would be read as an option, an earlier "--" is the value of an option rather than the end of the options`
+                     : `pathspec value ${describe(value)} would be read as an option, an earlier "--" is the value of an option rather than the end of the options, write "--" after a non-option argument, or start a file path with "./"`
                );
             }
             if (mayNameRepository(task)) {
@@ -357,8 +357,8 @@ export function templateArgv(strings: TemplateStringsArray, values: readonly unk
                   if (!afterDoubleDash) {
                      fail(
                         doubleDashIsOptionValue
-                           ? `interpolated value ${describe(text)} would be read as an option, the earlier "--" is the value of an option rather than the end of the options, write "--" after a non-option argument or use "--option=\${value}"`
-                           : `interpolated value ${describe(text)} would be read as an option, values that may start with "-" must follow "--" or be wrapped with pathspec()`
+                           ? `interpolated value ${describe(text)} would be read as an option, the earlier "--" is the value of an option rather than the end of the options, write "--" or use pathspec() after a non-option argument, use "--option=\${value}", or start a file path with "./"`
+                           : `interpolated value ${describe(text)} would be read as an option, values that may start with "-" must follow "--" or be wrapped with pathspec(), or start a file path with "./"`
                      );
                   }
                   if (forwardsTask) {
