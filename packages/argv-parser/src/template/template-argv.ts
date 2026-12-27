@@ -332,16 +332,6 @@ export function templateArgv(strings: TemplateStringsArray, values: readonly unk
          const forwardsTask = forwardsTo();
 
          if (isPathSpec(value)) {
-            if (
-               (forwardsTask || doubleDashIsOptionValue) &&
-               toPaths(value).some((path) => String(path).startsWith('-'))
-            ) {
-               fail(
-                  forwardsTask
-                     ? `pathspec value ${describe(value)} would be read as an option, "git ${task}" passes the arguments after "--" to "git ${forwardsTask}"`
-                     : `pathspec value ${describe(value)} would be read as an option, an earlier "--" is the value of an option rather than the end of the options, write "--" after a non-option argument, or start a file path with "./"`
-               );
-            }
             if (mayNameRepository(task)) {
                toPaths(value).forEach(rejectTransport);
             }
@@ -443,6 +433,23 @@ export function templateArgv(strings: TemplateStringsArray, values: readonly unk
 
    if (task === undefined) {
       fail(`no git sub-command supplied`);
+   }
+
+   // checked last, a pathspec() is moved after the `--` so any option in the template may come before it
+   const forwardsTask = forwardsTo();
+   if (forwardsTask || doubleDashIsOptionValue || pendingOptionValue) {
+      const path = argv
+         .filter(isPathSpec)
+         .flatMap(toPaths)
+         .find((path) => String(path).startsWith('-'));
+
+      if (path !== undefined) {
+         fail(
+            forwardsTask
+               ? `pathspec value ${describe(path)} would be read as an option, "git ${task}" passes the arguments after "--" to "git ${forwardsTask}"`
+               : `pathspec value ${describe(path)} would be read as an option, an earlier "--" is the value of an option rather than the end of the options, write "--" after a non-option argument, or start a file path with "./"`
+         );
+      }
    }
 
    return argv;

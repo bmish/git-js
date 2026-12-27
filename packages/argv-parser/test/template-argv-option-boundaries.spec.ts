@@ -160,8 +160,22 @@ describe('pathspec() values are moved after the "--"', () => {
    it.each([
       ['short option', () => argv`commit -m ${pathspec('--no-verify')}`],
       ['long option', () => argv`commit --message ${pathspec('--no-verify')}`],
-   ])('rejects a pathspec() starting with "-" straight after an option: %s', (_name, fn) => {
+      ['before the option', () => argv`commit ${pathspec('--no-verify')} -m`],
+      ['before the option and "--"', () => argv`commit ${pathspec('--no-verify')} -m -- file`],
+      ['before the sub-command word', () => argv`remote ${pathspec('--prune')} update`],
+   ])('rejects a pathspec() starting with "-" that git reads as an option: %s', (_name, fn) => {
       rejects(fn, 'would be read as an option');
+   });
+
+   it('permits a pathspec() starting with "-" when the option before it has a value', () => {
+      const path = pathspec('-file');
+      expect(argv`commit -m ${path} ${'message'}`).toEqual(['commit', '-m', path, 'message']);
+      expect(argv`commit -m ${'message'} ${path}`).toEqual(['commit', '-m', 'message', path]);
+      expect(argv`commit --message=${'message'} ${path}`).toEqual([
+         'commit',
+         '--message=message',
+         path,
+      ]);
    });
 
    it('permits a pathspec() created with a number', () => {

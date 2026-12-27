@@ -84,11 +84,19 @@ describe('git.cmd', () => {
 
       it('moves pathspecs after --', async () => {
          await expectArgs(
-            newSimpleGit().cmd`log ${pathspec('-weird.txt')} --oneline`,
+            newSimpleGit().cmd`log ${pathspec('-weird.txt')} --oneline main`,
             'log',
             '--oneline',
+            'main',
             '--',
             '-weird.txt'
+         );
+      });
+
+      it('rejects pathspecs starting with - after an option that may take the -- as its value', async () => {
+         await expectRejected(
+            newSimpleGit().cmd`log ${pathspec('-weird.txt')} --oneline`,
+            'would be read as an option'
          );
       });
 
