@@ -157,6 +157,13 @@ describe('pathspec() values are moved after the "--"', () => {
       rejects(fn, 'the earlier "--" is the value of an option');
    });
 
+   it.each([
+      ['short option', () => argv`commit -m ${pathspec('--no-verify')}`],
+      ['long option', () => argv`commit --message ${pathspec('--no-verify')}`],
+   ])('rejects a pathspec() starting with "-" straight after an option: %s', (_name, fn) => {
+      rejects(fn, 'would be read as an option');
+   });
+
    it('permits a pathspec() created with a number', () => {
       const path = pathspec(5 as unknown as string);
       expect(argv`pull origin ${path}`).toEqual(['pull', 'origin', path]);
