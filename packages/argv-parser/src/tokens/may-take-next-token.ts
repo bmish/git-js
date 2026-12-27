@@ -24,5 +24,5 @@ export function mayTakeNextToken(token: string, task: string | null): boolean {
       return true;
    }
 
-   return [...token.slice(1)].some((char) => !spec.short.has(char)) || last.needsNext;
+   return last.needsNext || [...token.slice(1)].some((char) => !spec.short.has(char));
 }
