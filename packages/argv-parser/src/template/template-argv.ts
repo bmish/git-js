@@ -145,6 +145,12 @@ function describe(value: unknown) {
    return JSON.stringify(String(value));
 }
 
+function* valuesToString(value: unknown | unknown[]) {
+   for (const item of Array.isArray(value) ? value : [value]) {
+      yield valueToString(item);
+   }
+}
+
 /**
  * Converts a single interpolated value into the string that will be passed to `git`,
  * applying the validation that is common to all values.
@@ -332,10 +338,10 @@ export function templateArgv(strings: TemplateStringsArray, values: readonly unk
             if (mayNameRepository(task)) {
                toPaths(value).forEach(rejectTransport);
             }
+
             argv.push(value);
          } else {
-            for (const item of Array.isArray(value) ? value : [value]) {
-               const text = valueToString(item);
+            for (const text of valuesToString(value)) {
                if (mayNameRepository(task)) {
                   rejectTransport(text);
                }
