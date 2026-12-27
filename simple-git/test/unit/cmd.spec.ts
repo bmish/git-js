@@ -131,6 +131,25 @@ describe('git.cmd', () => {
          }
       );
 
+      it('explains why a value is rejected', async () => {
+         const error = await promiseError(newSimpleGit().cmd`add ${'-file.txt'}`);
+
+         expect(error).toBeInstanceOf(TaskConfigurationError);
+         expect(error?.message).toBe(
+            'git.cmd: interpolated value "-file.txt" would be read as an option'
+         );
+         expect(error).toHaveProperty(
+            'explanation',
+            expect.stringContaining('start a file path with "./"')
+         );
+      });
+
+      it('has no explanation when the message is enough', async () => {
+         const error = await promiseError(newSimpleGit().cmd`log ${'a\nb'}`);
+
+         expect(error).not.toHaveProperty('explanation');
+      });
+
       it('rejects values that start an argument before literal text', async () => {
          await expectRejected(
             newSimpleGit().cmd`log ${'--output'}=/tmp/x`,

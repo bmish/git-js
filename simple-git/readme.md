@@ -333,6 +333,8 @@ const { branch } = JSON.parse(`{ "branch": "--upload-pack=touch /tmp/pwned" }`);
 await git.cmd`fetch origin ${branch}`;
 ```
 
+The error has an `explanation` of why a value would be read as an option and how to change the command.
+
 `git.cmd` must be called as a tagged template, use `git.raw` to run a command from an array of arguments. The
 arguments `git.cmd` builds are still checked by the [unsafe actions](https://github.com/steveukx/git-js/blob/main/docs/PLUGIN-UNSAFE-ACTIONS.md) and
 [allow config](https://github.com/steveukx/git-js/blob/main/docs/PLUGIN-UNSAFE-ACTIONS.md#allow-config) rules.

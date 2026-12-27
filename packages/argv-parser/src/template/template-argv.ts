@@ -3,12 +3,26 @@ import { isPathSpec, toPaths } from '@simple-git/args-pathspec';
 import { forwardsArgumentsTo } from '../flags/forwarding-tasks';
 import { GLOBAL, getFlagSpecForTask } from '../tokens/flag-specs';
 import { expandToken } from '../tokens/token-expander';
+import {
+   DOUBLE_DASH_IS_OPTION_VALUE,
+   FORWARDED_ARGUMENTS,
+   PATHSPEC_AFTER_OPTION,
+   VALUE_BEFORE_DOUBLE_DASH,
+} from './template-explanations';
 import { TemplateValue } from './template-values';
 
 /**
- * Thrown by `templateArgv` when the template can't be safely converted to an argv.
+ * Thrown by `templateArgv` when the template can't be safely converted to an argv, the `explanation` describes
+ * why and how to change the template.
  */
-export class GitTemplateError extends Error {}
+export class GitTemplateError extends Error {
+   constructor(
+      message: string,
+      readonly explanation?: string
+   ) {
+      super(message);
+   }
+}
 
 interface TokenPart {
    text: string;
@@ -139,8 +153,8 @@ function mayTakeNextToken(token: string, task: string): boolean {
    return last.needsNext || [...token.slice(1)].some((char) => !spec.short.has(char));
 }
 
-function fail(message: string): never {
-   throw new GitTemplateError(message);
+function fail(message: string, explanation?: string): never {
+   throw new GitTemplateError(message, explanation);
 }
 
 /**
@@ -262,6 +276,14 @@ export function templateArgv(strings: TemplateStringsArray, values: readonly unk
    const taskPositionals: string[] = [];
    const forwardsTo = () => forwardsArgumentsTo(task, taskPositionals);
 
+   const failAsOption = (subject: string, explanation: string, forwardsTask?: string) => {
+      const message = `${subject} would be read as an option`;
+      if (forwardsTask) {
+         fail(`${message} of "git ${forwardsTask}"`, FORWARDED_ARGUMENTS);
+      }
+      fail(message, doubleDashIsOptionValue ? DOUBLE_DASH_IS_OPTION_VALUE : explanation);
+   };
+
    for (const parts of tokenise(strings, values)) {
       const literalOnly = parts.every((part) => !('value' in part));
 
@@ -343,19 +365,12 @@ export function templateArgv(strings: TemplateStringsArray, values: readonly unk
                   rejectTransport(text);
                }
 
-               if (text.startsWith('-')) {
-                  if (!afterDoubleDash) {
-                     fail(
-                        doubleDashIsOptionValue
-                           ? `interpolated value ${describe(text)} would be read as an option, the earlier "--" is the value of an option rather than the end of the options, write "--" or use pathspec() after a non-option argument, use "--option=\${value}", or start a file path with "./"`
-                           : `interpolated value ${describe(text)} would be read as an option, values that may start with "-" must follow "--" or be wrapped with pathspec(), or start a file path with "./"`
-                     );
-                  }
-                  if (forwardsTask) {
-                     fail(
-                        `interpolated value ${describe(text)} would be read as an option, "git ${task}" passes the arguments after "--" to "git ${forwardsTask}"`
-                     );
-                  }
+               if (text.startsWith('-') && (!afterDoubleDash || forwardsTask)) {
+                  failAsOption(
+                     `interpolated value ${describe(text)}`,
+                     VALUE_BEFORE_DOUBLE_DASH,
+                     afterDoubleDash ? forwardsTask : undefined
+                  );
                }
 
                argv.push(text);
@@ -387,8 +402,13 @@ export function templateArgv(strings: TemplateStringsArray, values: readonly unk
          }
       }
 
-      if (firstValueAt === 0 && token.startsWith('-') && (!afterDoubleDash || forwardsTo())) {
-         fail(`interpolated value ${describe(token)} would be read as an option`);
+      const forwardsTask = forwardsTo();
+      if (firstValueAt === 0 && token.startsWith('-') && (!afterDoubleDash || forwardsTask)) {
+         failAsOption(
+            `interpolated value ${describe(token)}`,
+            VALUE_BEFORE_DOUBLE_DASH,
+            afterDoubleDash ? forwardsTask : undefined
+         );
       }
 
       if (firstValueAt > 0 && token.startsWith('-') && !afterDoubleDash) {
@@ -444,11 +464,7 @@ export function templateArgv(strings: TemplateStringsArray, values: readonly unk
          .find((path) => String(path).startsWith('-'));
 
       if (path !== undefined) {
-         fail(
-            forwardsTask
-               ? `pathspec value ${describe(path)} would be read as an option, "git ${task}" passes the arguments after "--" to "git ${forwardsTask}"`
-               : `pathspec value ${describe(path)} would be read as an option, an earlier "--" is the value of an option rather than the end of the options, write "--" after a non-option argument, or start a file path with "./"`
-         );
+         failAsOption(`pathspec value ${describe(path)}`, PATHSPEC_AFTER_OPTION, forwardsTask);
       }
    }
 

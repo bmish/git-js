@@ -34,7 +34,7 @@ describe('advisories: "--" read as an option value', () => {
 
       const err = await promiseError(poc.git().cmd`commit -m -- ${'--no-verify'}`);
 
-      expect(String(err)).toContain('is the value of an option');
+      expect(String(err)).toContain('would be read as an option');
       expect(hookRan()).toBe(false);
       expect(await poc.git().raw('rev-list', '--all')).toBe('');
    });

@@ -6,10 +6,16 @@ import { GitError } from './git-error';
  * run your command through the underlying `git` binary.
  *
  * Check the `.message` property for more detail on why your configuration
- * resulted in an error.
+ * resulted in an error, some errors also have an `.explanation` of why and
+ * how to change the command.
  */
 export class TaskConfigurationError extends GitError {
-   constructor(message?: string) {
+   declare readonly explanation?: string;
+
+   constructor(message?: string, explanation?: string) {
       super(undefined, message);
+      if (explanation) {
+         Object.assign(this, { explanation });
+      }
    }
 }

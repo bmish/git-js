@@ -8,15 +8,22 @@ import {
    parseArgv,
    templateArgv,
 } from '../index';
+import {
+   DOUBLE_DASH_IS_OPTION_VALUE,
+   FORWARDED_ARGUMENTS,
+   PATHSPEC_AFTER_OPTION,
+   VALUE_BEFORE_DOUBLE_DASH,
+} from '../src/template/template-explanations';
 import { oneVulnerability } from './__fixtures__/mocks';
 
 function argv(strings: TemplateStringsArray, ...values: unknown[]) {
    return templateArgv(strings, values);
 }
 
-function rejects(fn: () => unknown, message: string) {
+function rejects(fn: () => unknown, message: string, explanation: string) {
    expect(fn).toThrow(GitTemplateError);
    expect(fn).toThrow(message);
+   expect(fn).toThrow(expect.objectContaining({ explanation }));
 }
 
 describe('templateArgv option boundaries', () => {
@@ -39,7 +46,7 @@ describe('templateArgv option boundaries', () => {
             () => argv`subtree pull --prefix=p ${pathspec('--upload-pack=cmd')} ${pathspec('ref')}`,
          ],
       ])('rejects a value starting with "-": %s', (_name, fn) => {
-         rejects(fn, 'would be read as an option');
+         rejects(fn, 'would be read as an option of "git fetch"', FORWARDED_ARGUMENTS);
       });
 
       it('permits values that do not start with "-"', () => {
@@ -85,11 +92,15 @@ describe('templateArgv option boundaries', () => {
          ['commit --message --', () => argv`commit --message -- ${'--no-verify'}`],
          ['commit --author --', () => argv`commit --author -- ${'--no-verify'}`],
       ])('rejects a value starting with "-": %s', (_name, fn) => {
-         rejects(fn, 'is the value of an option');
+         rejects(fn, 'would be read as an option', DOUBLE_DASH_IS_OPTION_VALUE);
       });
 
       it('rejects a pathspec starting with "-" that would be moved after it', () => {
-         rejects(() => argv`commit -m -- ${pathspec('--no-verify')}`, 'is the value of an option');
+         rejects(
+            () => argv`commit -m -- ${pathspec('--no-verify')}`,
+            'would be read as an option',
+            DOUBLE_DASH_IS_OPTION_VALUE
+         );
       });
 
       it('treats a second "--" as the end of the options', () => {
@@ -154,18 +165,37 @@ describe('pathspec() values are moved after the "--"', () => {
       ['short option', () => argv`fetch -o ${pathspec('x')} -- ${'--upload-pack=cmd'}`],
       ['long option', () => argv`commit --message ${pathspec('x')} -- ${'--no-verify'}`],
    ])('an option before a pathspec() may still take the "--": %s', (_name, fn) => {
-      rejects(fn, 'the earlier "--" is the value of an option');
+      rejects(fn, 'would be read as an option', DOUBLE_DASH_IS_OPTION_VALUE);
    });
 
    it.each([
-      ['short option', () => argv`commit -m ${pathspec('--no-verify')}`],
-      ['long option', () => argv`commit --message ${pathspec('--no-verify')}`],
-      ['before the option', () => argv`commit ${pathspec('--no-verify')} -m`],
-      ['before the option and "--"', () => argv`commit ${pathspec('--no-verify')} -m -- file`],
-      ['before the sub-command word', () => argv`remote ${pathspec('--prune')} update`],
-   ])('rejects a pathspec() starting with "-" that git reads as an option: %s', (_name, fn) => {
-      rejects(fn, 'would be read as an option');
-   });
+      ['short option', () => argv`commit -m ${pathspec('--no-verify')}`, PATHSPEC_AFTER_OPTION],
+      [
+         'long option',
+         () => argv`commit --message ${pathspec('--no-verify')}`,
+         PATHSPEC_AFTER_OPTION,
+      ],
+      [
+         'before the option',
+         () => argv`commit ${pathspec('--no-verify')} -m`,
+         PATHSPEC_AFTER_OPTION,
+      ],
+      [
+         'before the option and "--"',
+         () => argv`commit ${pathspec('--no-verify')} -m -- file`,
+         DOUBLE_DASH_IS_OPTION_VALUE,
+      ],
+      [
+         'before the sub-command word',
+         () => argv`remote ${pathspec('--prune')} update`,
+         FORWARDED_ARGUMENTS,
+      ],
+   ])(
+      'rejects a pathspec() starting with "-" that git reads as an option: %s',
+      (_name, fn, explanation) => {
+         rejects(fn, 'would be read as an option', explanation);
+      }
+   );
 
    it('permits a pathspec() starting with "-" when the option before it has a value', () => {
       const path = pathspec('-file');
@@ -202,7 +232,7 @@ describe('an option written after another option', () => {
       ['long after long', () => argv`commit --amend --message -- ${'--no-verify'}`],
       ['after an empty array', () => argv`fetch -o ${[]} -- ${'--upload-pack=cmd'}`],
    ])('may take the "--" as its value: %s', (_name, fn) => {
-      rejects(fn, 'the earlier "--" is the value of an option');
+      rejects(fn, 'would be read as an option', DOUBLE_DASH_IS_OPTION_VALUE);
    });
 
    it('is not taken as a value when the option before it has one', () => {
@@ -225,7 +255,7 @@ describe('sub-command words written after an option', () => {
       ],
       ['subtree -P vendor pull', () => argv`subtree -P vendor pull -- ${'--upload-pack=cmd'} main`],
    ])('forward to git fetch: %s', (_name, fn) => {
-      rejects(fn, 'passes the arguments after "--" to "git fetch"');
+      rejects(fn, 'would be read as an option of "git fetch"', FORWARDED_ARGUMENTS);
    });
 
    it.each([
@@ -233,7 +263,7 @@ describe('sub-command words written after an option', () => {
       ['subtree -P vendor push', () => argv`subtree -P vendor push -- ${'--force'} main`],
       ['a pathspec()', () => argv`subtree push --prefix=vendor ${pathspec('--force', 'main')}`],
    ])('forward to git push: %s', (_name, fn) => {
-      rejects(fn, 'passes the arguments after "--" to "git push"');
+      rejects(fn, 'would be read as an option of "git push"', FORWARDED_ARGUMENTS);
    });
 
    it('permits values for subtree push that do not start with "-"', () => {
@@ -271,28 +301,26 @@ describe('file paths that start with "-"', () => {
    const file = '-file.txt';
 
    it.each([
-      [
-         'without "--"',
-         () => argv`add ${file}`,
-         'must follow "--" or be wrapped with pathspec(), or start a file path with "./"',
-      ],
+      ['without "--"', () => argv`add ${file}`, VALUE_BEFORE_DOUBLE_DASH],
+      ['joined to literal text', () => argv`add ${file}.bak`, VALUE_BEFORE_DOUBLE_DASH],
       [
          'after "--" that may be the value of an option',
          () => argv`diff --cached -- ${file}`,
-         'write "--" or use pathspec() after a non-option argument',
-      ],
-      [
-         'after "--" that may be the value of an option, with ./',
-         () => argv`diff --cached -- ${file}`,
-         'or start a file path with "./"',
+         DOUBLE_DASH_IS_OPTION_VALUE,
       ],
       [
          'pathspec() after "--" that may be the value of an option',
          () => argv`diff --cached -- ${pathspec(file)}`,
-         'write "--" after a non-option argument, or start a file path with "./"',
+         DOUBLE_DASH_IS_OPTION_VALUE,
       ],
-   ])('suggests how to use the path: %s', (_name, fn, message) => {
-      rejects(fn, message);
+      [
+         'pathspec() after an option',
+         () => argv`diff --cached ${pathspec(file)}`,
+         PATHSPEC_AFTER_OPTION,
+      ],
+   ])('explains how to use the path: %s', (_name, fn, explanation) => {
+      rejects(fn, 'would be read as an option', explanation);
+      expect(explanation).toContain('start a file path with "./"');
    });
 
    it.each([

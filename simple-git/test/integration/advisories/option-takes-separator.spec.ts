@@ -72,7 +72,7 @@ describe('advisories: an option before "--" takes it as its value', () => {
 
          const err = await promiseError(poc.git().cmd`commit --amend -m -- ${'--no-verify'}`);
 
-         expect(String(err)).toContain('is the value of an option');
+         expect(String(err)).toContain('would be read as an option');
          expect(hookRan()).toBe(false);
       });
    });

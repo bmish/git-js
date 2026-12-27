@@ -1,5 +1,6 @@
 import { GitTemplateError, isTemplateStringsArray, templateArgv } from '@simple-git/argv-parser';
 
+import { TaskConfigurationError } from '../errors/task-configuration-error';
 import type { StringTask } from '../types';
 import { configurationErrorTask, type EmptyTask, straightThroughStringTask } from './task';
 
@@ -18,7 +19,9 @@ export function cmdTask(
       return straightThroughStringTask(templateArgv(strings, values), trimmed);
    } catch (err) {
       if (err instanceof GitTemplateError) {
-         return configurationErrorTask(`git.cmd: ${err.message}`);
+         return configurationErrorTask(
+            new TaskConfigurationError(`git.cmd: ${err.message}`, err.explanation)
+         );
       }
       throw err;
    }
